@@ -83,18 +83,18 @@ export const updateProduct = async (id, formData) => {
   return data;
 };
 
-// Update the card image appearance (admin-only endpoint)
-export const updateProductAppearance = async (id, appearance) => {
+// Update per-image card appearance (admin-only endpoint)
+export const updateProductAppearances = async (id, mediaAppearances) => {
   const res = await fetch(`${API_BASE_URL}/products/${id}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${getToken()}`
     },
-    body: JSON.stringify(appearance)
+    body: JSON.stringify({ mediaAppearances })
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update card appearance');
+  if (!res.ok) throw new Error(data.message || 'Failed to update card appearances');
   return data;
 };
 

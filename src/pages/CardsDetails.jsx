@@ -2,15 +2,14 @@
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import details from '../data/Detail.json';
 import { API_BASE_URL } from '../config';
-import { formatDescription, isAuthenticated, getToken, updateProductAppearance } from '../utils/api';
-import { getRotationScale } from '../utils/cardAppearance';
+import { formatDescription, isAuthenticated, getToken, updateProductAppearances } from '../utils/api';
+import { getProductImageAppearance, getRotationScale } from '../utils/cardAppearance';
 
 
 const ImageGallery = ({
   images = [],
   alt = '',
-  rotation = 0,
-  backgroundColor = '#f1f5f9',
+  appearances = {},
   isAdmin = false,
   onRotationChange,
   onBackgroundColorChange,
@@ -28,12 +27,12 @@ const ImageGallery = ({
 
   useEffect(() => {
     if (!cleanImages || cleanImages.length <= 1) return;
-    if (paused) return;
+    if (paused || isAdmin) return;
     const id = setInterval(() => {
       setMainIdx((prev) => (prev + 1) % cleanImages.length);
     }, 3000);
     return () => clearInterval(id);
-  }, [cleanImages, paused]);
+  }, [cleanImages, paused, isAdmin]);
 
   useEffect(() => {
     setMainIdx(0);
@@ -48,6 +47,10 @@ const ImageGallery = ({
   }
 
   const currentImage = cleanImages[mainIdx];
+  const currentAppearance = appearances[currentImage] || {
+    rotation: 0,
+    backgroundColor: '#f1f5f9',
+  };
 
   const handleMouseMove = (event) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -64,7 +67,7 @@ const ImageGallery = ({
         <div
           ref={containerRef}
           className="relative flex-1 overflow-hidden rounded-3xl aspect-[3/4] max-h-[720px]"
-          style={{ backgroundColor }}
+          style={{ backgroundColor: currentAppearance.backgroundColor }}
           onMouseEnter={() => {
             setPreviewVisible(true);
             setPaused(true);
@@ -80,7 +83,7 @@ const ImageGallery = ({
             alt={alt}
             className="w-full h-full object-contain"
             style={{
-              transform: `rotate(${rotation}deg) scale(${getRotationScale(rotation, 3 / 4)})`,
+              transform: `rotate(${currentAppearance.rotation}deg) scale(${getRotationScale(currentAppearance.rotation, 3 / 4)})`,
               transition: 'transform 200ms ease',
             }}
           />
@@ -128,7 +131,7 @@ const ImageGallery = ({
         <div className="w-full rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <div className="mb-4 flex items-center justify-between gap-4">
             <h2 className="text-sm font-bold text-slate-900">Admin Card Appearance</h2>
-            <span className="text-xs text-slate-600">{rotation}°</span>
+            <span className="text-xs text-slate-600">Image {mainIdx + 1} of {cleanImages.length} · {currentAppearance.rotation}°</span>
           </div>
           <label htmlFor="card-rotation" className="mb-2 block text-xs font-semibold text-slate-700">
             Rotation
@@ -139,8 +142,8 @@ const ImageGallery = ({
             min="0"
             max="360"
             step="1"
-            value={rotation}
-            onChange={(event) => onRotationChange(Number(event.target.value))}
+            value={currentAppearance.rotation}
+            onChange={(event) => onRotationChange(currentImage, Number(event.target.value))}
             className="w-full accent-amber-600"
           />
           <div className="mt-3 flex flex-wrap gap-2">
@@ -148,9 +151,9 @@ const ImageGallery = ({
               <button
                 key={angle}
                 type="button"
-                onClick={() => onRotationChange(angle)}
+                onClick={() => onRotationChange(currentImage, angle)}
                 className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                  rotation === angle
+                  currentAppearance.rotation === angle
                     ? 'border-amber-600 bg-amber-600 text-white'
                     : 'border-slate-300 bg-white text-slate-700 hover:border-amber-500'
                 }`}
@@ -166,11 +169,11 @@ const ImageGallery = ({
             <input
               id="card-background"
               type="color"
-              value={backgroundColor}
-              onChange={(event) => onBackgroundColorChange(event.target.value)}
+              value={currentAppearance.backgroundColor}
+              onChange={(event) => onBackgroundColorChange(currentImage, event.target.value)}
               className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"
             />
-            <span className="text-sm uppercase text-slate-600">{backgroundColor}</span>
+            <span className="text-sm uppercase text-slate-600">{currentAppearance.backgroundColor}</span>
           </div>
           {appearanceError && <p role="alert" className="mt-3 text-sm text-red-700">{appearanceError}</p>}
           {appearanceMessage && <p role="status" className="mt-3 text-sm text-emerald-700">{appearanceMessage}</p>}
@@ -202,8 +205,7 @@ const ProductDetails = () => {
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [cart, setCart] = useState([]);
-  const [imageRotation, setImageRotation] = useState(0);
-  const [imageBackgroundColor, setImageBackgroundColor] = useState('#f1f5f9');
+  const [imageAppearances, setImageAppearances] = useState({});
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceMessage, setAppearanceMessage] = useState('');
   const [appearanceError, setAppearanceError] = useState('');
@@ -250,10 +252,12 @@ const ProductDetails = () => {
         if (fetchedProduct) {
           setProduct(fetchedProduct);
           setDescription(fetchedProduct.description || fallbackDescription || 'Premium Jailani Cards Product.');
-          setImageRotation(Number(fetchedProduct.imageRotation) || 0);
-          setImageBackgroundColor(/^#[0-9a-fA-F]{6}$/.test(fetchedProduct.imageBackgroundColor || '')
-            ? fetchedProduct.imageBackgroundColor
-            : '#f1f5f9');
+          setImageAppearances(Object.fromEntries(
+            (fetchedProduct.mediaUrls || []).map((mediaUrl) => [
+              mediaUrl,
+              getProductImageAppearance(fetchedProduct, mediaUrl),
+            ])
+          ));
         }
       } catch (e) {
         console.error('Failed to load product details', e);
@@ -269,16 +273,16 @@ const ProductDetails = () => {
     setAppearanceMessage('');
     setAppearanceError('');
     try {
-      await updateProductAppearance(product._id, {
-        imageRotation,
-        imageBackgroundColor,
-      });
+      const mediaAppearances = product.mediaUrls.map((mediaUrl) => ({
+        mediaUrl,
+        ...(imageAppearances[mediaUrl] || getProductImageAppearance(product, mediaUrl)),
+      }));
+      await updateProductAppearances(product._id, mediaAppearances);
       setProduct((current) => ({
         ...current,
-        imageRotation,
-        imageBackgroundColor,
+        mediaAppearances,
       }));
-      setAppearanceMessage('Card appearance saved.');
+      setAppearanceMessage('All card image appearances saved.');
     } catch (error) {
       setAppearanceError(error.message || 'Could not save card appearance.');
     } finally {
@@ -347,16 +351,27 @@ const ProductDetails = () => {
               <ImageGallery
                 images={Array.isArray(product.mediaUrls) ? product.mediaUrls : []}
                 alt={`Invitation ${product.index}`}
-                rotation={imageRotation}
-                backgroundColor={imageBackgroundColor}
+                appearances={imageAppearances}
                 isAdmin={isAuthenticated()}
-                onRotationChange={(value) => {
-                  setImageRotation(value);
+                onRotationChange={(mediaUrl, value) => {
+                  setImageAppearances((current) => ({
+                    ...current,
+                    [mediaUrl]: {
+                      ...(current[mediaUrl] || getProductImageAppearance(product, mediaUrl)),
+                      rotation: value,
+                    },
+                  }));
                   setAppearanceMessage('');
                   setAppearanceError('');
                 }}
-                onBackgroundColorChange={(value) => {
-                  setImageBackgroundColor(value);
+                onBackgroundColorChange={(mediaUrl, value) => {
+                  setImageAppearances((current) => ({
+                    ...current,
+                    [mediaUrl]: {
+                      ...(current[mediaUrl] || getProductImageAppearance(product, mediaUrl)),
+                      backgroundColor: value,
+                    },
+                  }));
                   setAppearanceMessage('');
                   setAppearanceError('');
                 }}

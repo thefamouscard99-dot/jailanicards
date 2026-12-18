@@ -5,7 +5,7 @@ import useGsap from '../hooks/useGsap';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import details from '../data/Detail.json';
 import { fetchProductsByCategory } from '../config';
-import { getRotationScale } from '../utils/cardAppearance';
+import { getProductImageAppearance, getRotationScale } from '../utils/cardAppearance';
 
 
 
@@ -18,8 +18,7 @@ const CardCarousel = ({
   alt = '',
   interval = 2500,
   onHoverAdvance,
-  rotation = 0,
-  backgroundColor = '#f1f5f9',
+  appearances = {},
 }) => {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -39,14 +38,19 @@ const CardCarousel = ({
     setIdx(0);
   }, [images]);
 
+  const appearance = appearances[images[idx]] || {
+    rotation: 0,
+    backgroundColor: '#f1f5f9',
+  };
+
   return (
     <img
       src={images[idx]}
       alt={alt}
       className="w-full h-full object-contain"
       style={{
-        backgroundColor,
-        transform: `rotate(${rotation}deg) scale(${getRotationScale(rotation, 2 / 3)})`,
+        backgroundColor: appearance.backgroundColor,
+        transform: `rotate(${appearance.rotation}deg) scale(${getRotationScale(appearance.rotation, 2 / 3)})`,
       }}
       loading="lazy"
       onMouseEnter={() => {
@@ -79,16 +83,21 @@ const InvitationCards = () => {
         const { products } = await fetchProductsByCategory('invitation', 1, 100, search);
 
         setImages(
-          products.map((p, idx) => ({
-            index: idx + 1,
-            id: p._id,
-            paths: p.mediaUrls.slice(0, 3), // cap displayed copies to 3
-            title: p.title,
-            imageRotation: Number(p.imageRotation) || 0,
-            imageBackgroundColor: /^#[0-9a-fA-F]{6}$/.test(p.imageBackgroundColor || '')
-              ? p.imageBackgroundColor
-              : '#f1f5f9',
-          }))
+          products.map((p, idx) => {
+            const paths = p.mediaUrls.slice(0, 3);
+            return {
+              index: idx + 1,
+              id: p._id,
+              paths, // cap displayed copies to 3
+              title: p.title,
+              imageAppearances: Object.fromEntries(
+                paths.map((mediaUrl) => [
+                  mediaUrl,
+                  getProductImageAppearance(p, mediaUrl),
+                ])
+              ),
+            };
+          })
         );
       } catch (e) {
         console.error('Failed to load invitation list', e);
@@ -104,8 +113,7 @@ const InvitationCards = () => {
     index: group.index,
     id: group.id,
     srcs: group.paths,
-    imageRotation: group.imageRotation,
-    imageBackgroundColor: group.imageBackgroundColor,
+    imageAppearances: group.imageAppearances,
     src: group.paths[0] || '',
     code: `SFC-${1101 + idx}`,
     name: group.title || `Design ${idx + 1}`,
@@ -207,7 +215,7 @@ const InvitationCards = () => {
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
-              {filteredItems.slice(0, visibleCount).map(({ srcs, code, name, id, index, imageRotation, imageBackgroundColor }, idx) => (
+              {filteredItems.slice(0, visibleCount).map(({ srcs, code, name, id, index, imageAppearances }, idx) => (
                 <div
                   key={idx}
                   ref={(el) => (cardRefs.current[idx] = el)}
@@ -216,13 +224,14 @@ const InvitationCards = () => {
                   <Link to={`/card/${index}?id=${id}`} className="block w-full">
                     <div
                       className="overflow-hidden rounded-2xl w-full aspect-[2/3] bg-slate-200 shadow-lg hover:shadow-xl transition-shadow duration-300 relative group"
-                      style={{ backgroundColor: imageBackgroundColor }}
+                      style={{
+                        backgroundColor: imageAppearances[srcs[0]]?.backgroundColor || '#f1f5f9',
+                      }}
                     >
                       <CardCarousel
                         images={srcs}
                         alt={name}
-                        rotation={imageRotation}
-                        backgroundColor={imageBackgroundColor}
+                        appearances={imageAppearances}
                       />
                       <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-4">
                         
