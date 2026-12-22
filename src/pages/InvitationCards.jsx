@@ -34,18 +34,15 @@ const CardCarousel = ({
     return () => clearInterval(id);
   }, [images, interval, paused]);
 
-  useEffect(() => {
-    setIdx(0);
-  }, [images]);
-
-  const appearance = appearances[images[idx]] || {
+  const activeIdx = images.length ? idx % images.length : 0;
+  const appearance = appearances[images[activeIdx]] || {
     rotation: 0,
     backgroundColor: '#f1f5f9',
   };
 
   return (
     <img
-      src={images[idx]}
+      src={images[activeIdx]}
       alt={alt}
       className="w-full h-full object-contain"
       style={{
@@ -63,6 +60,22 @@ const CardCarousel = ({
   );
 };
 
+const mapInvitationProducts = (products, offset = 0) => products.map((product, index) => {
+  const paths = product.mediaUrls.slice(0, 3);
+  return {
+    index: offset + index + 1,
+    id: product._id,
+    paths,
+    title: product.title,
+    imageAppearances: Object.fromEntries(
+      paths.map((mediaUrl) => [
+        mediaUrl,
+        getProductImageAppearance(product, mediaUrl),
+      ])
+    ),
+  };
+});
+
 const InvitationCards = () => {
   useGsap();
   const [searchParams] = useSearchParams();
@@ -72,41 +85,50 @@ const InvitationCards = () => {
   // images: { index, paths, variantsLoaded }
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadError, setLoadError] = useState('');
+  const [loadMoreError, setLoadMoreError] = useState('');
+  const [reloadCount, setReloadCount] = useState(0);
+  const loadingMoreRef = useRef(false);
+  const requestIdRef = useRef(0);
   
 
   // load products from backend API
   useEffect(() => {
+    const requestId = ++requestIdRef.current;
+    loadingMoreRef.current = false;
+
     const loadImages = async () => {
       setLoading(true);
+      setIsLoading(false);
       setVisibleCount(20);
+      setPage(1);
+      setTotalPages(1);
+      setLoadError('');
+      setLoadMoreError('');
       try {
-        const { products } = await fetchProductsByCategory('invitation', 1, 100, search);
-
-        setImages(
-          products.map((p, idx) => {
-            const paths = p.mediaUrls.slice(0, 3);
-            return {
-              index: idx + 1,
-              id: p._id,
-              paths, // cap displayed copies to 3
-              title: p.title,
-              imageAppearances: Object.fromEntries(
-                paths.map((mediaUrl) => [
-                  mediaUrl,
-                  getProductImageAppearance(p, mediaUrl),
-                ])
-              ),
-            };
-          })
-        );
+        const data = await fetchProductsByCategory('invitation', 1, 100, search);
+        if (requestId !== requestIdRef.current) return;
+        if (!Number.isFinite(data.pagination?.totalPages)) {
+          throw new Error('The server returned an invalid pagination response.');
+        }
+        setImages(mapInvitationProducts(data.products));
+        setTotalPages(data.pagination?.totalPages || 1);
       } catch (e) {
+        if (requestId !== requestIdRef.current) return;
         console.error('Failed to load invitation list', e);
+        setLoadError('Could not load invitation cards. Please try again.');
       } finally {
-        setLoading(false);
+        if (requestId === requestIdRef.current) setLoading(false);
       }
     };
     loadImages();
-  }, [search]);
+
+    return () => {
+      if (requestId === requestIdRef.current) requestIdRef.current += 1;
+    };
+  }, [reloadCount, search]);
   
   // images now is an array of groups: { index, paths: [...] }
   const filteredItems = images.map((group, idx) => ({
@@ -122,22 +144,53 @@ const InvitationCards = () => {
   
   const containerRef = useRef(null);
   const cardRefs = useRef([]);
-  const [loaded, setLoaded] = useState(false);
 
   const loadMoreItems = useCallback(() => {
-    if (isLoading || visibleCount >= filteredItems.length) return;
-    setIsLoading(true);
-    const timer = window.setTimeout(() => {
+    if (loadingMoreRef.current || isLoading) return;
+
+    if (visibleCount < filteredItems.length) {
       setVisibleCount((prev) => Math.min(prev + 20, filteredItems.length));
-      setIsLoading(false);
-    }, 650);
-    return () => window.clearTimeout(timer);
-  }, [filteredItems.length, isLoading, visibleCount]);
+      return;
+    }
+
+    if (page >= totalPages) return;
+
+    loadingMoreRef.current = true;
+    setIsLoading(true);
+    setLoadMoreError('');
+    const nextPage = page + 1;
+    const requestId = requestIdRef.current;
+    fetchProductsByCategory('invitation', nextPage, 100, search)
+      .then((data) => {
+        if (requestId !== requestIdRef.current) return;
+        if (!Number.isFinite(data.pagination?.totalPages)) {
+          throw new Error('The server returned an invalid pagination response.');
+        }
+        const nextProducts = mapInvitationProducts(data.products, images.length);
+        const knownIds = new Set(images.map((item) => item.id));
+        const uniqueProducts = nextProducts.filter((item) => !knownIds.has(item.id));
+        setImages((current) => [...current, ...uniqueProducts]);
+        setVisibleCount((count) => count + Math.min(20, uniqueProducts.length));
+        setPage(nextPage);
+        setTotalPages(data.pagination.totalPages);
+      })
+      .catch((error) => {
+        if (requestId !== requestIdRef.current) return;
+        console.error('Failed to load more invitation cards', error);
+        setLoadMoreError('Could not load more cards. Please try again.');
+      })
+      .finally(() => {
+        if (requestId === requestIdRef.current) {
+          loadingMoreRef.current = false;
+          setIsLoading(false);
+        }
+      });
+  }, [filteredItems.length, images, isLoading, page, search, totalPages, visibleCount]);
 
   const sentinelRef = useInfiniteScroll({
     enabled: !loading && filteredItems.length > 0,
     onLoadMore: loadMoreItems,
-    hasMore: visibleCount < filteredItems.length,
+    hasMore: visibleCount < filteredItems.length || page < totalPages,
     isLoading,
     rootMargin: '400px',
     threshold: 0.1,
@@ -214,6 +267,19 @@ const InvitationCards = () => {
               </p>
             </div>
 
+            {loadError ? (
+              <div className="py-16 text-center">
+                <p role="alert" className="mb-4 text-red-600">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadCount((count) => count + 1)}
+                  className="rounded-full bg-slate-700 px-6 py-3 text-white hover:bg-slate-800"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+            <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
               {filteredItems.slice(0, visibleCount).map(({ srcs, code, name, id, index, imageAppearances }, idx) => (
                 <div
@@ -246,9 +312,20 @@ const InvitationCards = () => {
               ))}
             </div>
 
-            {visibleCount < filteredItems.length && (
+            {(visibleCount < filteredItems.length || page < totalPages) && (
               <div ref={sentinelRef} className="text-center mt-12 py-8">
-                {isLoading ? (
+                {loadMoreError ? (
+                  <div>
+                    <p role="alert" className="mb-3 text-red-600">{loadMoreError}</p>
+                    <button
+                      type="button"
+                      onClick={loadMoreItems}
+                      className="rounded-full bg-slate-700 px-6 py-3 text-white hover:bg-slate-800"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : isLoading ? (
                   <div className="inline-flex items-center gap-3 px-6 py-3 bg-slate-100 text-slate-700 rounded-full shadow-inner">
                     <span className="animate-spin">âŸ³</span>
                     Loading more designs...
@@ -263,6 +340,8 @@ const InvitationCards = () => {
               <p className="text-slate-600 mb-4">Need a custom design? Contact us for personalized wedding invitations.</p>
               
             </div>
+            </>
+            )}
           </div>
         </div>
       </div>
