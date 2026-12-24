@@ -10,7 +10,7 @@ const CreateProduct = () => {
 
   const [formData, setFormData] = useState({
     title: '',
-    category: 'invitation',
+    category: 'diaries',
     description: '',
     adminNote: '',
     keywords: '',
@@ -84,7 +84,7 @@ const CreateProduct = () => {
       setSuccess(true);
       setFormData({
         title: '',
-        category: 'invitation',
+        category: 'diaries',
         description: '',
         adminNote: '',
         keywords: '',
@@ -137,8 +137,10 @@ const CreateProduct = () => {
               name="category" value={formData.category} onChange={handleChange}
               className="w-full px-5 py-4 bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-300 transition-all duration-300 cursor-pointer shadow-sm appearance-none"
             >
-              <option value="invitation">Wedding Invitation</option>
-              <option value="envelope">Premium Envelope</option>
+              <option value="diaries">Dairies</option>
+              <option value="envelope">Envelope</option>
+              <option value="designer-cards">Designer Cards</option>
+              <option value="ready-made-cards">ReadyMade Cards</option>
               <option value="box">Corporate Box</option>
               <option value="reel">Digital Reel</option>
             </select>

@@ -24,7 +24,7 @@ const EditProduct = () => {
 
   const [formData, setFormData] = useState({
     title: "",
-    category: "invitation",
+    category: "diaries",
     adminNote: "",
     keywords: "",
     cardNumber: "",
@@ -44,7 +44,7 @@ const EditProduct = () => {
 
         setFormData({
           title: product.title || '',
-          category: product.category || 'invitation',
+          category: product.category || 'diaries',
           adminNote: product.adminNote || '',
           keywords: Array.isArray(product.keywords) ? product.keywords.join(', ') : (product.keywords || ''),
           cardNumber,
@@ -175,8 +175,10 @@ const EditProduct = () => {
               name="category" value={formData.category} onChange={handleChange} required
               className="w-full px-5 py-4 bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl focus:outline-none transition-all text-sm appearance-none cursor-pointer"
             >
-              <option value="invitation">Wedding Invitation</option>
-              <option value="envelope">Premium Envelope</option>
+              <option value="diaries">Dairies</option>
+              <option value="envelope">Envelope</option>
+              <option value="designer-cards">Designer Cards</option>
+              <option value="ready-made-cards">ReadyMade Cards</option>
               <option value="box">Corporate Box</option>
               <option value="reel">Digital Reel</option>
             </select>

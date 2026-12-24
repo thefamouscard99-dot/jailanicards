@@ -76,10 +76,19 @@ const mapInvitationProducts = (products, offset = 0) => products.map((product, i
   };
 });
 
+const invitationCategories = [
+  { value: 'all', label: 'All' },
+  { value: 'diaries', label: 'Dairies' },
+  { value: 'envelope', label: 'Envelope' },
+  { value: 'designer-cards', label: 'Designer Cards' },
+  { value: 'ready-made-cards', label: 'ReadyMade Cards' },
+];
+
 const InvitationCards = () => {
   useGsap();
   const [searchParams] = useSearchParams();
   const search = searchParams.get('search') || '';
+  const [category, setCategory] = useState(searchParams.get('category') || 'all');
   const [visibleCount, setVisibleCount] = useState(20);
   const [isLoading, setIsLoading] = useState(false);
   // images: { index, paths, variantsLoaded }
@@ -108,7 +117,20 @@ const InvitationCards = () => {
       setLoadError('');
       setLoadMoreError('');
       try {
-        const data = await fetchProductsByCategory('invitation', 1, 100, search);
+        let data;
+        if (category === 'all') {
+          const categories = ['invitation', ...invitationCategories.slice(1).map((item) => item.value)];
+          const results = await Promise.all(
+            categories.map((item) => fetchProductsByCategory(item, 1, 100, search))
+          );
+          const products = results.flatMap((result) => result.products || []);
+          data = {
+            products,
+            pagination: { totalPages: 1, total: products.length },
+          };
+        } else {
+          data = await fetchProductsByCategory(category, 1, 100, search);
+        }
         if (requestId !== requestIdRef.current) return;
         if (!Number.isFinite(data.pagination?.totalPages)) {
           throw new Error('The server returned an invalid pagination response.');
@@ -128,7 +150,7 @@ const InvitationCards = () => {
     return () => {
       if (requestId === requestIdRef.current) requestIdRef.current += 1;
     };
-  }, [reloadCount, search]);
+  }, [reloadCount, search, category]);
   
   // images now is an array of groups: { index, paths: [...] }
   const filteredItems = images.map((group, idx) => ({
@@ -160,7 +182,7 @@ const InvitationCards = () => {
     setLoadMoreError('');
     const nextPage = page + 1;
     const requestId = requestIdRef.current;
-    fetchProductsByCategory('invitation', nextPage, 100, search)
+    fetchProductsByCategory(category, nextPage, 100, search)
       .then((data) => {
         if (requestId !== requestIdRef.current) return;
         if (!Number.isFinite(data.pagination?.totalPages)) {
@@ -185,7 +207,7 @@ const InvitationCards = () => {
           setIsLoading(false);
         }
       });
-  }, [filteredItems.length, images, isLoading, page, search, totalPages, visibleCount]);
+  }, [filteredItems.length, images, isLoading, page, search, totalPages, visibleCount, category]);
 
   const sentinelRef = useInfiniteScroll({
     enabled: !loading && filteredItems.length > 0,
@@ -265,6 +287,24 @@ const InvitationCards = () => {
               <p className="text-lg text-slate-600 max-w-2xl mx-auto">
                 Explore our full range of exquisite wedding invitations, each crafted with elegance and attention to detail. Click on any design to connect with us.
               </p>
+            </div>
+
+            <div className="mb-10 flex flex-wrap justify-center gap-3">
+              {invitationCategories.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setCategory(item.value)}
+                  aria-pressed={category === item.value}
+                  className={`rounded-full border px-5 py-2.5 text-sm font-semibold transition-all ${
+                    category === item.value
+                      ? 'border-slate-900 bg-slate-900 text-white shadow-md'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400 hover:bg-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
 
             {loadError ? (

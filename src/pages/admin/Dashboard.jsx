@@ -4,32 +4,32 @@ import { API_BASE_URL } from '../../config';
 
 const Dashboard = () => {
   const [stats, setStats] = useState({
-    invitations: 0,
+    diaries: 0,
     envelopes: 0,
-    boxes: 0,
-    reels: 0
+    designerCards: 0,
+    readyMadeCards: 0
   });
 
   // Fetch quick stats by calling category routes just for counting
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [invRes, envRes, boxRes, reelRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/products/category/invitation?limit=1`),
+        const [diaryRes, envRes, designerRes, readyRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/products/category/diaries?limit=1`),
           fetch(`${API_BASE_URL}/products/category/envelope?limit=1`),
-          fetch(`${API_BASE_URL}/products/category/box?limit=1`),
-          fetch(`${API_BASE_URL}/products/category/reel?limit=1`)
+          fetch(`${API_BASE_URL}/products/category/designer-cards?limit=1`),
+          fetch(`${API_BASE_URL}/products/category/ready-made-cards?limit=1`)
         ]);
         
-        const [invData, envData, boxData, reelData] = await Promise.all([
-          invRes.json(), envRes.json(), boxRes.json(), reelRes.json()
+        const [diaryData, envData, designerData, readyData] = await Promise.all([
+          diaryRes.json(), envRes.json(), designerRes.json(), readyRes.json()
         ]);
 
         setStats({
-          invitations: invData.data?.pagination?.total || 0,
+          diaries: diaryData.data?.pagination?.total || 0,
           envelopes: envData.data?.pagination?.total || 0,
-          boxes: boxData.data?.pagination?.total || 0,
-          reels: reelData.data?.pagination?.total || 0
+          designerCards: designerData.data?.pagination?.total || 0,
+          readyMadeCards: readyData.data?.pagination?.total || 0
         });
       } catch (e) {
         console.error("Failed to load stats", e);
@@ -38,7 +38,7 @@ const Dashboard = () => {
     fetchStats();
   }, []);
 
-  const total = stats.invitations + stats.envelopes + stats.boxes + stats.reels;
+  const total = stats.diaries + stats.envelopes + stats.designerCards + stats.readyMadeCards;
 
   return (
     <div className="min-h-[calc(100vh-100px)] space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -59,9 +59,10 @@ const Dashboard = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
           { label: 'Total Products', value: total, icon: 'inventory_2', color: 'from-blue-100 to-blue-200', iconColor: 'text-blue-500' },
-          { label: 'Invitations', value: stats.invitations, icon: 'style', color: 'from-emerald-100 to-emerald-200', iconColor: 'text-emerald-500' },
-          { label: 'Envelopes', value: stats.envelopes, icon: 'mail', color: 'from-amber-100 to-amber-200', iconColor: 'text-amber-500' },
-          { label: 'Digital Reels', value: stats.reels, icon: 'movie', color: 'from-rose-100 to-rose-200', iconColor: 'text-rose-500' }
+          { label: 'Dairies', value: stats.diaries, icon: 'menu_book', color: 'from-emerald-100 to-emerald-200', iconColor: 'text-emerald-500' },
+          { label: 'Envelope', value: stats.envelopes, icon: 'mail', color: 'from-amber-100 to-amber-200', iconColor: 'text-amber-500' },
+          { label: 'Designer Cards', value: stats.designerCards, icon: 'style', color: 'from-violet-100 to-violet-200', iconColor: 'text-violet-500' },
+          { label: 'ReadyMade Cards', value: stats.readyMadeCards, icon: 'inventory_2', color: 'from-rose-100 to-rose-200', iconColor: 'text-rose-500' }
         ].map((stat, i) => (
           <div key={i} className="bg-white border border-slate-200 p-8 rounded-3xl shadow-sm hover:shadow-xl transition-all duration-500 group relative overflow-hidden">
             <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${stat.color} blur-3xl -mr-16 -mt-16 opacity-60 group-hover:opacity-100 transition-opacity duration-500`}></div>

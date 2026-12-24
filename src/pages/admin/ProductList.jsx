@@ -78,8 +78,10 @@ const ProductList = () => {
               className="w-full md:w-48 px-4 py-3 bg-slate-50 border border-slate-300 text-slate-900 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-200 transition-all text-sm appearance-none cursor-pointer"
            >
               <option value="">All Categories</option>
-              <option value="invitation">Invitations</option>
-              <option value="envelope">Envelopes</option>
+              <option value="diaries">Dairies</option>
+              <option value="envelope">Envelope</option>
+              <option value="designer-cards">Designer Cards</option>
+              <option value="ready-made-cards">ReadyMade Cards</option>
               <option value="box">Boxes</option>
               <option value="reel">Digital Reels</option>
            </select>
