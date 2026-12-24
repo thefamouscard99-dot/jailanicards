@@ -8,17 +8,36 @@ const AnimatedCards = ({ limit = 20, buttonText = "View All Designs", buttonLink
   useGsap();
   const [images, setImages] = useState([]);
   const [products, setProducts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const containerRef = useRef(null);
   const cardRefs = useRef([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const fetchImages = async () => {
-      const { products } = await fetchProductsByCategory('invitation', 1, limit);
-      setProducts(products);
-      setImages(products.map(p => p.mediaUrls[0] || ''));
+      setIsLoading(true);
+      const categories = ['invitation', 'designer-cards', 'ready-made-cards'];
+      const results = await Promise.all(
+        categories.map((category) => fetchProductsByCategory(category, 1, 100))
+      );
+      const productsByNewest = results
+        .flatMap((result) => result.products || [])
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      const uniqueProducts = Array.from(
+        new Map(productsByNewest.map((product) => [product._id, product])).values()
+      ).slice(0, limit);
+
+      if (active) {
+        setProducts(uniqueProducts);
+        setImages(uniqueProducts.map((product) => product.mediaUrls?.[0] || ''));
+        setIsLoading(false);
+      }
     };
     fetchImages();
+    return () => {
+      active = false;
+    };
   }, [limit]);
 
 
@@ -69,9 +88,11 @@ const AnimatedCards = ({ limit = 20, buttonText = "View All Designs", buttonLink
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
-              {images.length > 0 ? images.map((src, idx) => (
+              {isLoading ? (
+                <div className="col-span-full text-center text-slate-500">Loading Latest Cards...</div>
+              ) : images.length > 0 ? images.map((src, idx) => (
                 <Link
-                  key={idx}
+                  key={products[idx]._id}
                   to={`/product/invitations/${idx + 1}?id=${products[idx]?._id}`}
                   ref={(el) => (cardRefs.current[idx] = el)}
                   className="flex flex-col items-center gap-3 cursor-pointer group"
@@ -84,7 +105,7 @@ const AnimatedCards = ({ limit = 20, buttonText = "View All Designs", buttonLink
                   </div>
                 </Link>
               )) : (
-                <div className="col-span-full text-center text-slate-500">Loading Latest Cards...</div>
+                <div className="col-span-full text-center text-slate-500">Wedding cards will appear here soon.</div>
               )}
             </div>
 
