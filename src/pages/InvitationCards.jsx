@@ -117,20 +117,7 @@ const InvitationCards = () => {
       setLoadError('');
       setLoadMoreError('');
       try {
-        let data;
-        if (category === 'all') {
-          const categories = ['invitation', ...invitationCategories.slice(1).map((item) => item.value)];
-          const results = await Promise.all(
-            categories.map((item) => fetchProductsByCategory(item, 1, 100, search))
-          );
-          const products = results.flatMap((result) => result.products || []);
-          data = {
-            products,
-            pagination: { totalPages: 1, total: products.length },
-          };
-        } else {
-          data = await fetchProductsByCategory(category, 1, 100, search);
-        }
+        const data = await fetchProductsByCategory(category, 1, 100, search);
         if (requestId !== requestIdRef.current) return;
         if (!Number.isFinite(data.pagination?.totalPages)) {
           throw new Error('The server returned an invalid pagination response.');
